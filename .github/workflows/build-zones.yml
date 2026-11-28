@@ -10,7 +10,7 @@ on:
       - '.github/workflows/build-zones.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -38,3 +38,18 @@ jobs:
           name: PadFlow-0.1.0-win-x64
           path: installer/PadFlow-0.1.0-win-x64-Setup.exe
           if-no-files-found: error
+      - name: Package portable app
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.1.0-win-x64-Portable.zip
+      - name: Publish preview release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v0.1.0 --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create v0.1.0 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.1.0 Preview" --prerelease --notes "Windows x64 轻量预览版。需要 .NET 10 Windows Desktop Runtime。整合单指滚动、区域录入、方向与偏角触发的延长移动，默认延长强度 1.7。请退出 ScrollStrip 和 PadGlide 后使用。硬件手感仍需实测。Setup.exe 为安装包，Portable.zip 为解压运行版。"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          gh release upload v0.1.0 installer/PadFlow-0.1.0-win-x64-Setup.exe PadFlow-0.1.0-win-x64-Portable.zip --repo "${{ github.repository }}" --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
