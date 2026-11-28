@@ -4,11 +4,13 @@ Windows 11 精确式触摸板的单指滚动与光标延长移动工具。基于
 
 ## 使用
 
-在设置页触摸板示意图上，把起手区域分别画成普通移动、竖向滚动或延长移动。需要按实际位置选区时，可用“录入实际起手位置”。滑动从对应区域开始才会进入该功能；同一根手指一直按着时，不会在滚动和延长移动之间切换。抬起后新的一次触摸会重新判断。
+在触摸板任意位置单指起手。手指移动一小段后，PadFlow 根据起手方向选择功能，保持到抬手。
 
-- 竖向滚动：沿竖向起手，允许设置偏角；保留 ScrollStrip 的目标窗口、顶部/底部排除区、惯性等设置。
-- 延长移动：可以选任意方向，或指定八个方向之一作为启动方向。启动后可向所有方向延长移动；偏角与滚动的起手偏角共用。滑杆范围 1.0–5.0，默认 1.7。1.0 表示不额外补偿。
-- 普通移动：Windows 原生触摸板移动。
+- 上下起手：竖向滚动，默认允许偏离竖直 ±35°。
+- 左右起手：延长移动，默认允许偏离水平 ±18°。触发后可以向任意方向移动，移动距离默认 1.7。
+- 其余方向起手：Windows 原生光标移动。
+
+两个偏角可以独立调节，设置页的角度图会实时更新。设为 0° 可关闭对应手势。旧版里保存的滚动速度、惯性、移动距离等设置会继续使用。安装包会自动关闭安装目录中正在运行的 PadFlow，再覆盖升级。
 
 延长移动读取 HID 触点相邻报告的位移，在 Windows 原生移动之外补偿光标距离。识别前保持原生移动；识别后按连续位移累积整数像素，跳过突变报告，并把光标限制在当前显示器。实际倍率仍会受到 Windows 原生指针加速度影响，建议从默认倍率试起并按设备调节。程序没有拦截或替代系统原生单指移动。
 
@@ -20,7 +22,7 @@ Windows 11 精确式触摸板的单指滚动与光标延长移动工具。基于
 
 ```powershell
 dotnet publish PadFlow.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=true -o publish
-makensis /DPAYLOAD="$((Resolve-Path publish).Path)" /DOUTPUT="installer\PadFlow-0.1.0-win-x64-Setup.exe" installer\PadFlow.nsi
+makensis /DPAYLOAD="$((Resolve-Path publish).Path)" /DOUTPUT="installer\PadFlow-0.2.0-win-x64-Setup.exe" installer\PadFlow.nsi
 ```
 
 安装包为 framework-dependent，运行机需要 .NET 10 Windows Desktop Runtime。GitHub Actions 工作流也能生成安装包作为 artifact。

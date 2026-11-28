@@ -37,23 +37,21 @@
         </DockPanel>
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
-                <GroupBox Header="触摸板起手区域" Padding="10">
+                <GroupBox Header="全触摸板 · 起手方向" Padding="10">
                     <StackPanel>
-                        <TextBlock Text="选择用途，再在图上拖出矩形。单击可改一格，多次拖画可拼出不规则区域。" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                        <WrapPanel Margin="0,0,0,7">
-                            <RadioButton Tag="P" Checked="SelectPaint"><Border Background="#E7EAEE" CornerRadius="3" Padding="4,1"><TextBlock Text="移动光标"/></Border></RadioButton>
-                            <RadioButton Tag="V" IsChecked="True" Checked="SelectPaint"><Border Background="#80C0B5" CornerRadius="3" Padding="4,1"><TextBlock Text="竖向滚动"/></Border></RadioButton>
-                            <RadioButton Tag="G" Checked="SelectPaint"><Border Background="#A5B9EF" CornerRadius="3" Padding="4,1"><TextBlock Text="延长移动"/></Border></RadioButton>
+                        <TextBlock Text="任意位置单指起手。同一次滑动保持选中的功能，抬手后重新判断。" TextWrapping="Wrap"/>
+                        <local:GestureDiagram x:Name="Diagram" Height="190" Margin="0,6"
+                            AutomationProperties.Name="起手角度图：上下滚动，左右延长，斜向普通移动"/>
+                        <WrapPanel HorizontalAlignment="Center">
+                            <TextBlock Text="● 上下滚动" Foreground="#176B59" Margin="0,0,15,0"/>
+                            <TextBlock Text="● 左右延长" Foreground="#395AA4" Margin="0,0,15,0"/>
+                            <TextBlock Text="● 普通移动" Foreground="#555D69"/>
                         </WrapPanel>
-                        <Viewbox Stretch="Uniform">
-                            <Border BorderBrush="#87919A" BorderThickness="1" ClipToBounds="True">
-                                <local:ZoneEditor x:Name="Map" Width="400" Height="240" Cursor="Cross" AutomationProperties.Name="触摸板起手区域图"/>
-                            </Border>
-                        </Viewbox>
-                        <DockPanel Margin="0,7,0,0">
-                            <Button Content="录入实际起手位置" Click="Record" Padding="8,2" Margin="0,0,8,0"/>
-                            <Button Content="撤销上次划区" Click="UndoZone" Padding="8,2" HorizontalAlignment="Left"/>
-                        </DockPanel>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding AngleDegrees, StringFormat='滚动允许偏离竖直　±{0}°'}"/>
+                        <Slider Minimum="0" Maximum="60" TickFrequency="1" Value="{Binding AngleDegrees}" AutomationProperties.Name="滚动启动偏角"/>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding GlideAngleDegrees, StringFormat='延长允许偏离水平　±{0}°'}"/>
+                        <Slider Minimum="0" Maximum="25" TickFrequency="1" Value="{Binding GlideAngleDegrees}" AutomationProperties.Name="延长启动偏角"/>
+                        <TextBlock Text="设为 0° 可关闭对应手势。" Foreground="#555D69"/>
                     </StackPanel>
                 </GroupBox>
                 <Expander Header="窗口内只移动光标的区域" Margin="0,10,0,0">
@@ -67,8 +65,6 @@
 
                 <GroupBox Header="通用设置" Margin="0,12,0,0" Padding="10,3,10,8">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding AngleDegrees, StringFormat='起手偏角上限　{0}°'}"/>
-                        <Slider Minimum="5" Maximum="60" TickFrequency="1" Value="{Binding AngleDegrees}" AutomationProperties.Name="起手偏角"/>
                         <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding VerticalScrollSpeedMultiplier, StringFormat='竖滚速度　{0:F1}×'}"/>
                         <Slider Minimum="0.5" Maximum="5" TickFrequency="0.1" Value="{Binding VerticalScrollSpeedMultiplier}" AutomationProperties.Name="竖向滚动速度"/>
                         <CheckBox Content="反转竖向滚动方向" IsChecked="{Binding InvertVerticalScroll}"/>
@@ -82,18 +78,9 @@
                 </GroupBox>
                 <GroupBox Header="单指延长移动" Margin="0,12,0,0" Padding="10">
                     <StackPanel>
-                        <TextBlock Text="从蓝色起手区域滑动，方向符合下方设置后启用；抬手立即恢复原生移动。" TextWrapping="Wrap"/>
-                        <TextBlock Style="{StaticResource ValueLabel}" Text="触发方向"/>
-                        <ComboBox SelectedIndex="{Binding GlideDirection}">
-                            <ComboBoxItem Content="任意方向"/><ComboBoxItem Content="向右"/>
-                            <ComboBoxItem Content="向左"/><ComboBoxItem Content="向上"/>
-                            <ComboBoxItem Content="向下"/><ComboBoxItem Content="右上"/>
-                            <ComboBoxItem Content="左上"/><ComboBoxItem Content="右下"/>
-                            <ComboBoxItem Content="左下"/>
-                        </ComboBox>
+                        <TextBlock Text="左右起手触发后，可以继续朝任意方向延长移动。" TextWrapping="Wrap"/>
                         <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding GlideGain, StringFormat='移动距离　{0:F1}×'}"/>
                         <Slider Minimum="1" Maximum="5" TickFrequency="0.1" Value="{Binding GlideGain}" AutomationProperties.Name="延长移动距离"/>
-                        <TextBlock Text="方向允许的偏角与上方起手偏角共用。"/>
                     </StackPanel>
                 </GroupBox>
             </StackPanel>

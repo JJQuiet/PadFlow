@@ -8,17 +8,17 @@ RequestExecutionLevel user
   !define PAYLOAD "../publish"
 !endif
 !ifndef OUTPUT
-  !define OUTPUT "PadFlow-0.1.0-win-x64-Setup.exe"
+  !define OUTPUT "PadFlow-0.2.0-win-x64-Setup.exe"
 !endif
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PadFlow.User"
-Name "PadFlow 0.1.0"
+Name "PadFlow 0.2.0"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\PadFlow"
 SetCompressor /SOLID lzma
-VIProductVersion "0.1.0.0"
+VIProductVersion "0.2.0.0"
 VIAddVersionKey "ProductName" "PadFlow"
-VIAddVersionKey "ProductVersion" "0.1.0"
-VIAddVersionKey "FileVersion" "0.1.0.0"
+VIAddVersionKey "ProductVersion" "0.2.0"
+VIAddVersionKey "FileVersion" "0.2.0.0"
 VIAddVersionKey "FileDescription" "PadFlow 安装程序"
 VIAddVersionKey "LegalCopyright" "PadFlow contributors"
 !define MUI_ICON "../Resources/tray.ico"
@@ -47,7 +47,6 @@ Function .onInit
     MessageBox MB_OK "此安装包需要 64 位 Windows。"
     Abort
   ${EndIf}
-  !insertmacro CheckInstance
 FunctionEnd
 
 Function un.onInit
@@ -55,6 +54,16 @@ Function un.onInit
 FunctionEnd
 
 Section
+  InitPluginsDir
+  File /oname=$PLUGINSDIR\Stop-PadFlow.ps1 "Stop-PadFlow.ps1"
+  nsExec::ExecToStack `"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\Stop-PadFlow.ps1" -InstallDir "$INSTDIR"`
+  Pop $0
+  Pop $1
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONSTOP "无法关闭正在运行的 PadFlow，安装已停止。" /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
   SetOutPath "$INSTDIR\app"
   File "${PAYLOAD}\PadFlow.exe"
   File "${PAYLOAD}\PadFlow.dll"
@@ -63,11 +72,13 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\PadFlow.lnk" "$INSTDIR\app\PadFlow.exe" "--settings"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "PadFlow"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "0.1.0"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "0.2.0"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\app\PadFlow.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
+  IfSilent 0 +2
+    Exec '"$INSTDIR\app\PadFlow.exe"'
 SectionEnd
 
 Section "Uninstall"

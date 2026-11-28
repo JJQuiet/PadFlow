@@ -18,9 +18,9 @@ public class AppSettings : INotifyPropertyChanged, System.Text.Json.Serializatio
     // Read the previous layout once when upgrading a pre-map settings file.
     public bool WholePad { get; set; } = true;
     private int _angleDegrees = 35;
-    private int _glideDirection = 0;
     private double _glideGain = 1.7;
-    public int GlideDirection { get => _glideDirection; set => Set(ref _glideDirection, Math.Clamp(value, 0, 8)); }
+    private int _glideAngleDegrees = 18;
+    public int GlideAngleDegrees { get => _glideAngleDegrees; set => Set(ref _glideAngleDegrees, Math.Clamp(value, 0, 25)); }
     public double GlideGain { get => _glideGain; set => Set(ref _glideGain, Math.Clamp(value, 1.0, 5.0)); }
     private int _pointerTopHeight = 88;
     private int _pointerBottomHeight = 24;
@@ -34,7 +34,7 @@ public class AppSettings : INotifyPropertyChanged, System.Text.Json.Serializatio
             ZoneMap = ZoneMap.Replace('H', PadZones.Vertical).Replace('A', PadZones.Vertical);
         if (!PadZones.Valid(ZoneMap)) ZoneMap = PadZones.FromPrevious(this);
     }
-    public int AngleDegrees { get => _angleDegrees; set => Set(ref _angleDegrees, Math.Clamp(value, 5, 60)); }
+    public int AngleDegrees { get => _angleDegrees; set => Set(ref _angleDegrees, Math.Clamp(value, 0, 60)); }
 
     public int PointerTopHeight { get => _pointerTopHeight; set => Set(ref _pointerTopHeight, Math.Clamp(value, 0, 200)); }
     public int PointerBottomHeight { get => _pointerBottomHeight; set => Set(ref _pointerBottomHeight, Math.Clamp(value, 0, 200)); }

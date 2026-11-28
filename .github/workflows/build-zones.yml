@@ -29,27 +29,24 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
           $payload = (Resolve-Path publish).Path
-          $output = Join-Path $PWD 'installer\PadFlow-0.1.0-win-x64-Setup.exe'
+          $output = Join-Path $PWD 'installer\PadFlow-0.2.0-win-x64-Setup.exe'
           Get-ChildItem $payload
           & $compiler /V2 "/DPAYLOAD=$payload" "/DOUTPUT=$output" (Resolve-Path installer/PadFlow.nsi).Path
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: PadFlow-0.1.0-win-x64
-          path: installer/PadFlow-0.1.0-win-x64-Setup.exe
+          name: PadFlow-0.2.0-win-x64
+          path: installer/PadFlow-0.2.0-win-x64-Setup.exe
           if-no-files-found: error
       - name: Package portable app
         shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.1.0-win-x64-Portable.zip
+        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.2.0-win-x64-Portable.zip
       - name: Publish preview release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.1.0 --repo "${{ github.repository }}" 2>$null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create v0.1.0 --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.1.0 Preview" --prerelease --notes "Windows x64 轻量预览版。需要 .NET 10 Windows Desktop Runtime。整合单指滚动、区域录入、方向与偏角触发的延长移动，默认延长强度 1.7。请退出 ScrollStrip 和 PadGlide 后使用。硬件手感仍需实测。Setup.exe 为安装包，Portable.zip 为解压运行版。"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          gh release upload v0.1.0 installer/PadFlow-0.1.0-win-x64-Setup.exe PadFlow-0.1.0-win-x64-Portable.zip --repo "${{ github.repository }}" --clobber
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release view v0.2.0 --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          gh release create v0.2.0 installer/PadFlow-0.2.0-win-x64-Setup.exe PadFlow-0.2.0-win-x64-Portable.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.2.0 Preview" --prerelease --notes "全触摸板按起手方向切换滚动、延长移动和原生移动，角度图随设置实时更新。安装包自动关闭正在运行的已安装版本，覆盖后可直接启动。需要 .NET 10 Windows Desktop Runtime（x64）。"
+          exit $LASTEXITCODE

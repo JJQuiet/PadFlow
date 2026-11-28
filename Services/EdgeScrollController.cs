@@ -6,18 +6,17 @@ namespace PadFlow;
 
 public sealed class EdgeScrollController : IDisposable
 {
-    private enum State { Idle, EdgeContact, Scrolling, Pointer, GlideContact, Gliding }
+    private enum State { Idle, EdgeContact, Scrolling, Pointer, Pending, Gliding }
 
     private readonly AppSettings _settings;
     private State _state = State.Idle;
     private int _trackedContactId = -1;
-    private bool _directionConfirmed;
     private bool _cursorLocked;
     private ScrollTarget? _target;
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
     private double _lastNormX;
-    private double _glideStartX, _glideStartY;
+    private bool _nativeUntilLift;
     private double _glideRemainderX, _glideRemainderY;
 
     private double _accumulator;             // fractional scroll units carried between HID events
@@ -67,10 +66,11 @@ public sealed class EdgeScrollController : IDisposable
         var activeContacts = contacts.Where(c => c.TipDown).ToList();
         int fingerCount = reportedCount > 0 ? reportedCount : activeContacts.Count;
 
-        if (_state == State.Pointer && activeContacts.Any(c => c.ContactId == _trackedContactId)) return;
+
 
         if (fingerCount > 1 || activeContacts.Count > 1)
         {
+            _nativeUntilLift = true;
             if (_state != State.Idle) ExitScroll();
             // Touchpads emit phantom multi-touch reports within ~20 ms of a finger lifting.
             // Skip StopInertia for 50 ms so these artifacts don't cancel freshly-started inertia.
@@ -80,113 +80,80 @@ public sealed class EdgeScrollController : IDisposable
 
         if (activeContacts.Count == 0)
         {
+            if (reportedCount <= 0) _nativeUntilLift = false;
             if (_state != State.Idle) ExitScroll();
             return;
         }
 
+        if (_nativeUntilLift) return;
         var contact = activeContacts.FirstOrDefault();
         if (contact == default) { if (_state != State.Idle) ExitScroll(); return; }
 
         switch (_state)
         {
             case State.Idle:
-                TryEnterEdge(contact);
+                BeginStroke(contact);
                 break;
 
             case State.EdgeContact:
             case State.Pointer:
             case State.Scrolling:
-            case State.GlideContact:
+            case State.Pending:
             case State.Gliding:
                 if (contact.ContactId != _trackedContactId)
                 {
                     ExitScroll();
-                    TryEnterEdge(contact);
+                    BeginStroke(contact);
                     return;
                 }
-                if (_state is State.GlideContact or State.Gliding) ContinueGlide(contact);
+                if (_state == State.Pending) ChooseGesture(contact);
+                else if (_state == State.Gliding) ContinueGlide(contact);
                 else if (_state != State.Pointer) ContinueScroll(contact);
                 break;
         }
     }
 
-    private void TryEnterEdge(TouchContact contact)
+    private void BeginStroke(TouchContact contact)
     {
-        // Same phantom-touch guard: a spurious single-contact in the edge zone right after lift
-        // would restart scrolling and cancel inertia — ignore it during the grace window.
-
         StopInertia();
-
-        char zone = PadZones.At(_settings.ZoneMap, contact.NormX, contact.NormY);
         _trackedContactId = contact.ContactId;
-        if (zone == PadZones.Glide)
-        {
-            _glideStartX = _lastNormX = contact.NormX;
-            _glideStartY = _lastNormY = contact.NormY;
-            _glideRemainderX = _glideRemainderY = 0;
-            _state = State.GlideContact;
-            return;
-        }
-        if (zone != PadZones.Vertical)
-        {
-            _state = State.Pointer;
-            return;
-        }
-
-        _target = ScrollTarget.AtCursor(_settings.PointerTopHeight, _settings.PointerBottomHeight);
-        if (_target == null)
-        {
-            _state = State.Pointer;
-            return;
-        }
-        _lastNormY        = contact.NormY;
-        _lastNormX        = contact.NormX;
-
-        _accumulator             = 0;
-
-        _velocityBuffer.Clear();
-        _state            = State.EdgeContact;
-
-        _directionConfirmed = false;
+        _lastNormX = contact.NormX;
+        _lastNormY = contact.NormY;
+        _state = State.Pending;
     }
 
-    private bool MatchesGlideDirection(double dx, double dy, double aspect)
+    private void ChooseGesture(TouchContact contact)
     {
-        // HID X/Y are normalized independently; use the pad's physical aspect ratio.
-        dx *= aspect;
-        double norm = Math.Sqrt(dx * dx + dy * dy);
-        if (norm < 0.012) return false;
-        if (_settings.GlideDirection == 0) return true;
-        (double x, double y) axis = _settings.GlideDirection switch
+        double dx = (contact.NormX - _lastNormX) * contact.WidthToHeight;
+        double dy = contact.NormY - _lastNormY;
+        if (dx * dx + dy * dy < 0.012 * 0.012) return;
+
+        _lastNormX = contact.NormX;
+        _lastNormY = contact.NormY;
+        var action = GestureAngles.Classify(dx, dy, _settings.AngleDegrees, _settings.GlideAngleDegrees);
+        if (action == GestureAction.Scroll)
         {
-            1 => (1, 0), 2 => (-1, 0), 3 => (0, -1), 4 => (0, 1),
-            5 => (1, -1), 6 => (-1, -1), 7 => (1, 1), 8 => (-1, 1),
-            _ => (0, 0)
-        };
-        double dot = (dx * axis.x + dy * axis.y) / (norm * Math.Sqrt(axis.x * axis.x + axis.y * axis.y));
-        return dot >= Math.Cos(_settings.AngleDegrees * Math.PI / 180);
+            _target = ScrollTarget.AtCursor(_settings.PointerTopHeight, _settings.PointerBottomHeight);
+            if (_target != null)
+            {
+                _accumulator = 0;
+                _velocityBuffer.Clear();
+                _state = State.EdgeContact;
+                return;
+            }
+        }
+        if (action == GestureAction.Glide)
+        {
+            _glideRemainderX = _glideRemainderY = 0;
+            _state = State.Gliding;
+            return;
+        }
+        _state = State.Pointer;
     }
 
     private void ContinueGlide(TouchContact contact)
     {
         double dx = contact.NormX - _lastNormX, dy = contact.NormY - _lastNormY;
-        if (_state == State.GlideContact)
-        {
-            double totalX = contact.NormX - _glideStartX, totalY = contact.NormY - _glideStartY;
-            if (Math.Max(Math.Abs(totalX * contact.WidthToHeight), Math.Abs(totalY)) < 0.012) return;
-            if (!MatchesGlideDirection(totalX, totalY, contact.WidthToHeight))
-            {
-                // Give the initial motion a little room to settle, then leave this stroke native.
-                if (Math.Max(Math.Abs(totalX * contact.WidthToHeight), Math.Abs(totalY)) < 0.04) return;
-                _state = State.Pointer;
-                return;
-            }
-            _state = State.Gliding;
-            // Recognition motion stays native; start extra movement from the next HID report.
-            _lastNormX = contact.NormX;
-            _lastNormY = contact.NormY;
-            return;
-        }
         _lastNormX = contact.NormX;
         _lastNormY = contact.NormY;
         if (Math.Abs(dx) > 0.06 || Math.Abs(dy) > 0.06) return; // discontinuity
@@ -206,25 +173,6 @@ public sealed class EdgeScrollController : IDisposable
 
     private void ContinueScroll(TouchContact contact)
     {
-        // Until the first clear motion, the last coordinates are the touch-down point.
-        if (!_directionConfirmed)
-        {
-            double dx = Math.Abs(contact.NormX - _lastNormX);
-            double dy = Math.Abs(contact.NormY - _lastNormY);
-            dx *= contact.WidthToHeight;
-            double along = dy;
-            double across = dx;
-            if (Math.Max(along, across) < 0.01) return;
-            if (across > along * Math.Tan(_settings.AngleDegrees * Math.PI / 180))
-            {
-                // Measure from touchdown: allow a small lateral start to turn into a vertical swipe.
-                if (Math.Max(along, across) < 0.04) return;
-                _state = State.Pointer;
-                return;
-            }
-            _directionConfirmed = true;
-        }
-
         double delta = _lastNormY - contact.NormY;
 
         _lastNormY = contact.NormY;

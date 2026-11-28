@@ -13,6 +13,9 @@ public partial class App : System.Windows.Application
     private EventWaitHandle? _settingsRequest;
     private RegisteredWaitHandle? _settingsRequestWait;
 
+    private EventWaitHandle? _shutdownRequest;
+    private RegisteredWaitHandle? _shutdownWait;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -28,12 +31,19 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        _shutdownRequest = new EventWaitHandle(false, EventResetMode.AutoReset,
+            $@"Local\PadFlow.Shutdown.{userId}");
+        _shutdownWait = ThreadPool.RegisterWaitForSingleObject(_shutdownRequest, (_, _) =>
+        {
+            if (!Dispatcher.HasShutdownStarted)
+                Dispatcher.BeginInvoke(new Action(Shutdown));
+        }, null, Timeout.Infinite, executeOnlyOnce: true);
+
         var settings = AppSettings.Load();
         _controller = new EdgeScrollController(settings);
         _listener = new TouchpadListener();
         _listener.ContactsReceived += (contacts, count, device, supportsShape) =>
         {
-            _trayIcon?.Observe(contacts, count);
             _controller.OnContacts(contacts, count, device, supportsShape);
         };
         _listener.Start();
@@ -51,6 +61,8 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _shutdownWait?.Unregister(null);
+        _shutdownRequest?.Dispose();
         _settingsRequestWait?.Unregister(null);
         _settingsRequest?.Dispose();
         _trayIcon?.Dispose();
