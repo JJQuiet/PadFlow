@@ -1,0 +1,40 @@
+name: Build Windows installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.cs'
+      - '**.xaml'
+      - 'PadFlow.csproj'
+      - 'installer/**'
+      - '.github/workflows/build-zones.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Publish x64 desktop app
+        run: dotnet publish PadFlow.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=true -p:DebugType=None -o publish
+      - name: Test map editing and migration
+        run: ./tools/Test-Zones.ps1
+      - name: Build setup
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
+          $payload = (Resolve-Path publish).Path
+          $output = Join-Path $PWD 'installer\PadFlow-0.1.0-win-x64-Setup.exe'
+          Get-ChildItem $payload
+          & $compiler /V2 "/DPAYLOAD=$payload" "/DOUTPUT=$output" (Resolve-Path installer/PadFlow.nsi).Path
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PadFlow-0.1.0-win-x64
+          path: installer/PadFlow-0.1.0-win-x64-Setup.exe
+          if-no-files-found: error

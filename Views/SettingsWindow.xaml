@@ -1,0 +1,102 @@
+<Window x:Class="PadFlow.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:local="clr-namespace:PadFlow"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/PadFlow;component/Resources/tray.ico" Title="PadFlow 设置"
+        Width="490" Height="710" MinWidth="400" MinHeight="320"
+        WindowStartupLocation="CenterScreen" ShowInTaskbar="False" Language="zh-CN">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="WhenEnabled"/>
+        <Style TargetType="CheckBox">
+            <Setter Property="Margin" Value="0,4"/>
+        </Style>
+        <Style TargetType="RadioButton">
+            <Setter Property="Margin" Value="0,3,20,3"/>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="IsSnapToTickEnabled" Value="True"/>
+            <Setter Property="Margin" Value="0,0,0,3"/>
+        </Style>
+        <Style x:Key="ValueLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,7,0,2"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,9" LastChildFill="False">
+            <CheckBox DockPanel.Dock="Right" Content="随 Windows 启动" IsChecked="{Binding RunAtStartup}"/>
+        </DockPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <GroupBox Header="触摸板起手区域" Padding="10">
+                    <StackPanel>
+                        <TextBlock Text="选择用途，再在图上拖出矩形。单击可改一格，多次拖画可拼出不规则区域。" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <WrapPanel Margin="0,0,0,7">
+                            <RadioButton Tag="P" Checked="SelectPaint"><Border Background="#E7EAEE" CornerRadius="3" Padding="4,1"><TextBlock Text="移动光标"/></Border></RadioButton>
+                            <RadioButton Tag="V" IsChecked="True" Checked="SelectPaint"><Border Background="#80C0B5" CornerRadius="3" Padding="4,1"><TextBlock Text="竖向滚动"/></Border></RadioButton>
+                            <RadioButton Tag="G" Checked="SelectPaint"><Border Background="#A5B9EF" CornerRadius="3" Padding="4,1"><TextBlock Text="延长移动"/></Border></RadioButton>
+                        </WrapPanel>
+                        <Viewbox Stretch="Uniform">
+                            <Border BorderBrush="#87919A" BorderThickness="1" ClipToBounds="True">
+                                <local:ZoneEditor x:Name="Map" Width="400" Height="240" Cursor="Cross" AutomationProperties.Name="触摸板起手区域图"/>
+                            </Border>
+                        </Viewbox>
+                        <DockPanel Margin="0,7,0,0">
+                            <Button Content="录入实际起手位置" Click="Record" Padding="8,2" Margin="0,0,8,0"/>
+                            <Button Content="撤销上次划区" Click="UndoZone" Padding="8,2" HorizontalAlignment="Left"/>
+                        </DockPanel>
+                    </StackPanel>
+                </GroupBox>
+                <Expander Header="窗口内只移动光标的区域" Margin="0,10,0,0">
+                    <StackPanel Margin="10,0,8,0">
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding PointerTopHeight, StringFormat='窗口顶部　{0} 逻辑像素'}"/>
+                        <Slider Minimum="0" Maximum="200" TickFrequency="1" Value="{Binding PointerTopHeight}" AutomationProperties.Name="窗口顶部只移动光标的高度"/>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding PointerBottomHeight, StringFormat='窗口底部　{0} 逻辑像素'}"/>
+                        <Slider Minimum="0" Maximum="200" TickFrequency="1" Value="{Binding PointerBottomHeight}" AutomationProperties.Name="窗口底部只移动光标的高度"/>
+                    </StackPanel>
+                </Expander>
+
+                <GroupBox Header="通用设置" Margin="0,12,0,0" Padding="10,3,10,8">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding AngleDegrees, StringFormat='起手偏角上限　{0}°'}"/>
+                        <Slider Minimum="5" Maximum="60" TickFrequency="1" Value="{Binding AngleDegrees}" AutomationProperties.Name="起手偏角"/>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding VerticalScrollSpeedMultiplier, StringFormat='竖滚速度　{0:F1}×'}"/>
+                        <Slider Minimum="0.5" Maximum="5" TickFrequency="0.1" Value="{Binding VerticalScrollSpeedMultiplier}" AutomationProperties.Name="竖向滚动速度"/>
+                        <CheckBox Content="反转竖向滚动方向" IsChecked="{Binding InvertVerticalScroll}"/>
+                        <CheckBox Content="滚动时锁定光标" IsChecked="{Binding LockCursorDuringScroll}"/>
+                        <CheckBox Content="抬手后惯性滚动" IsChecked="{Binding InertiaEnabled}"/>
+                        <StackPanel Visibility="{Binding InertiaEnabled, Converter={StaticResource WhenEnabled}}">
+                            <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding InertiaStrength, StringFormat='惯性强度　{0}/10'}"/>
+                            <Slider Minimum="1" Maximum="10" TickFrequency="1" Value="{Binding InertiaStrength}" AutomationProperties.Name="惯性强度"/>
+                        </StackPanel>
+                    </StackPanel>
+                </GroupBox>
+                <GroupBox Header="单指延长移动" Margin="0,12,0,0" Padding="10">
+                    <StackPanel>
+                        <TextBlock Text="从蓝色起手区域滑动，方向符合下方设置后启用；抬手立即恢复原生移动。" TextWrapping="Wrap"/>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="触发方向"/>
+                        <ComboBox SelectedIndex="{Binding GlideDirection}">
+                            <ComboBoxItem Content="任意方向"/><ComboBoxItem Content="向右"/>
+                            <ComboBoxItem Content="向左"/><ComboBoxItem Content="向上"/>
+                            <ComboBoxItem Content="向下"/><ComboBoxItem Content="右上"/>
+                            <ComboBoxItem Content="左上"/><ComboBoxItem Content="右下"/>
+                            <ComboBoxItem Content="左下"/>
+                        </ComboBox>
+                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding GlideGain, StringFormat='移动距离　{0:F1}×'}"/>
+                        <Slider Minimum="1" Maximum="5" TickFrequency="0.1" Value="{Binding GlideGain}" AutomationProperties.Name="延长移动距离"/>
+                        <TextBlock Text="方向允许的偏角与上方起手偏角共用。"/>
+                    </StackPanel>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>
