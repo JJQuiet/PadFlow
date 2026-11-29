@@ -16,6 +16,22 @@ internal static class GestureAngles
         return Classify(x, y, scrollAngle, glideAngle);
     }
 
+    // ScrollStrip measures displacement from touchdown in touchpad-height units.
+    // Keep a shallow start undecided so it can still turn vertical.
+    internal static GestureAction? DecideStart(double dx, double dy, string? customMap, int scrollAngle, int glideAngle)
+    {
+        double along = Math.Abs(dy);
+        double across = Math.Abs(dx);
+        double distance = Math.Max(along, across);
+        if (distance < 0.01) return null;
+        var action = customMap == null
+            ? (scrollAngle > 0 && across <= along * Math.Tan(scrollAngle * Math.PI / 180)
+                ? GestureAction.Scroll : Classify(dx, dy, 0, glideAngle))
+            : Classify(dx, dy, customMap, scrollAngle, glideAngle);
+        if (action != GestureAction.Scroll && distance < 0.04) return null;
+        return action;
+    }
+
     internal static string DefaultMap(int scrollAngle, int glideAngle) =>
         new string(Enumerable.Range(0, Count).Select(degrees =>
         {

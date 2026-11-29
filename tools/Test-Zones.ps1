@@ -43,6 +43,22 @@ Check(Read(JsonSerializer.Serialize(old)).ZoneMap == map, "Layout round trip");
 Check(Read("""{"ZoneMap":"damaged"}""").ZoneMap!.Length == PadZones.CellCount, "Invalid stored map repaired");
 Check(PadZones.Valid(new string('G', PadZones.CellCount)), "Glide zone persists");
 Check(!PadZones.Valid(new string('?', PadZones.CellCount)), "Unknown cell kind rejected");
+Check(GestureAngles.DecideStart(0, .009, null, 40, 18) == null, "Wait below ScrollStrip onset");
+Check(GestureAngles.DecideStart(.015, 0, null, 40, 18) == null, "Do not commit a small lateral start");
+Check(GestureAngles.DecideStart(.016, .026, null, 40, 18) == GestureAction.Scroll, "Lateral start can turn into scroll");
+Check(GestureAngles.DecideStart(.05, 0, null, 40, 18) == GestureAction.Glide, "Confirmed horizontal start can glide");
+for (int sign = -1; sign <= 1; sign += 2)
+{
+    for (int step = 0; step < 900; step++)
+    {
+        double radians = step * Math.PI / 1800;
+        double x = Math.Sin(radians), y = sign * Math.Cos(radians);
+        bool expected = Math.Abs(x) <= Math.Abs(y) * Math.Tan(40 * Math.PI / 180);
+        if ((GestureAngles.DecideStart(x, y, null, 40, 18) == GestureAction.Scroll) != expected)
+            throw new Exception("ScrollStrip start-angle mismatch");
+    }
+}
+Check(GestureAngles.DecideStart(0, .05, new string('P', 360), 40, 18) == GestureAction.Pointer, "Painted pointer overrides vertical preset");
 Console.WriteLine($"{checks} checks passed");
 '@ | Set-Content "$temp/Program.cs"
     dotnet run --project "$temp/Check.csproj" -c Release

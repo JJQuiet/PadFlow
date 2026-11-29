@@ -30,24 +30,24 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
           $payload = (Resolve-Path publish).Path
-          $output = Join-Path $PWD 'installer\PadFlow-0.4.9-win-x64-Setup.exe'
+          $output = Join-Path $PWD 'installer\PadFlow-0.4.10-win-x64-Setup.exe'
           Get-ChildItem $payload
           & $compiler /V2 "/DPAYLOAD=$payload" "/DOUTPUT=$output" (Resolve-Path installer/PadFlow.nsi).Path
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: PadFlow-0.4.9-win-x64
-          path: installer/PadFlow-0.4.9-win-x64-Setup.exe
+          name: PadFlow-0.4.10-win-x64
+          path: installer/PadFlow-0.4.10-win-x64-Setup.exe
           if-no-files-found: error
       - name: Package portable app
         shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.4.9-win-x64-Portable.zip
+        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.4.10-win-x64-Portable.zip
       - name: Publish preview release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.4.9 --repo "${{ github.repository }}" 2>$null
+          gh release view v0.4.10 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -eq 0) { exit 0 }
-          gh release create v0.4.9 installer/PadFlow-0.4.9-win-x64-Setup.exe PadFlow-0.4.9-win-x64-Portable.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.4.9 Preview" --prerelease --notes "单个 PadFlow 托盘程序集成 ScrollStrip 单指滚动和光标延长移动。仅延长移动手势期间安装鼠标钩子。需要 .NET 10 Windows Desktop Runtime x64。"
+          gh release create v0.4.10 installer/PadFlow-0.4.10-win-x64-Setup.exe PadFlow-0.4.10-win-x64-Portable.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.4.10 Preview" --prerelease --notes "上下滚动预设使用 ScrollStrip 连续角度和起手距离判断。保留手绘扇区以及单指延长移动。"
           exit $LASTEXITCODE

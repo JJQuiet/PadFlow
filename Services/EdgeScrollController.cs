@@ -12,6 +12,9 @@ public sealed class EdgeScrollController : IDisposable
     private State _state = State.Idle;
     private int _trackedContactId = -1;
     private bool _directionConfirmed;
+    private string? _presetMap;
+    private (int Scroll, int Glide)? _presetAngles;
+    private string? _customStrokeMap;
     private bool _cursorLocked;
     // Raw input and this watchdog both run on the window dispatcher.
     private readonly System.Windows.Threading.DispatcherTimer _strokeWatchdog = new();
@@ -140,6 +143,13 @@ public sealed class EdgeScrollController : IDisposable
         _accumulator = 0;
         _velocityBuffer.Clear();
         _directionConfirmed = false;
+        var angles = (_settings.AngleDegrees, _settings.GlideAngleDegrees);
+        if (_presetAngles != angles)
+        {
+            _presetAngles = angles;
+            _presetMap = GestureAngles.DefaultMap(angles.AngleDegrees, angles.GlideAngleDegrees);
+        }
+        _customStrokeMap = _settings.DirectionMap == _presetMap ? null : _settings.DirectionMap;
         _state = State.Pending;
     }
 
@@ -150,12 +160,16 @@ public sealed class EdgeScrollController : IDisposable
         {
             double dx = (contact.NormX - _lastNormX) * contact.WidthToHeight;
             double dy = contact.NormY - _lastNormY;
-            double distance = Math.Max(Math.Abs(dx), Math.Abs(dy));
-            if (distance < 0.01) return;
-            var action = GestureAngles.Classify(dx, dy, _settings.DirectionMap, _settings.AngleDegrees, _settings.GlideAngleDegrees);
+            var custom = _customStrokeMap;
+            if (custom != null && _presetMap != null)
+            {
+                int sector = GestureAngles.Direction(dx, dy);
+                if (custom[sector] == _presetMap[sector]) custom = null;
+            }
+            var action = GestureAngles.DecideStart(dx, dy, custom, _settings.AngleDegrees, _settings.GlideAngleDegrees);
+            if (!action.HasValue) return;
             if (action != GestureAction.Scroll)
             {
-                if (distance < 0.04) return;
                 if (action == GestureAction.Glide)
                 {
                     _state = State.Gliding;

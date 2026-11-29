@@ -35,7 +35,7 @@ public partial class SettingsWindow : Window
         var settings = (AppSettings)DataContext;
         settings.AngleDegrees = scroll;
         settings.GlideAngleDegrees = glide;
-        settings.DirectionMap = GestureAngles.DefaultMap(scroll, glide);
+        settings.DirectionMap = null;
         Diagram.InvalidateVisual();
     }
 
