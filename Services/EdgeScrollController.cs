@@ -12,6 +12,7 @@ public sealed class EdgeScrollController : IDisposable
     private State _state = State.Idle;
     private int _trackedContactId = -1;
     private bool _directionConfirmed;
+    private bool _cursorLocked;
     private ScrollTarget? _target;
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
@@ -150,6 +151,8 @@ public sealed class EdgeScrollController : IDisposable
 
         if (_target == null || !_target.ContainsCursor())
         {
+            if (_cursorLocked) UnlockCursor();
+            _cursorLocked = false;
             _state = State.Pointer;
             return;
         }
@@ -166,6 +169,11 @@ public sealed class EdgeScrollController : IDisposable
             return;
         }
 
+        if (_state == State.EdgeContact)
+        {
+
+            if (_settings.LockCursorDuringScroll) _cursorLocked = LockCursor();
+        }
         _state = State.Scrolling;
 
         double speed = _settings.VerticalScrollSpeedMultiplier;
@@ -207,6 +215,8 @@ public sealed class EdgeScrollController : IDisposable
         _state            = State.Idle;
         _trackedContactId = -1;
         _accumulator      = 0;
+        if (_cursorLocked) UnlockCursor();
+        _cursorLocked = false;
 
         double launchVelocity = CalculateLaunchVelocity(Stopwatch.GetTimestamp());
 
@@ -285,9 +295,19 @@ public sealed class EdgeScrollController : IDisposable
         SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }
 
+    private static bool LockCursor()
+    {
+        if (!GetCursorPos(out var pt)) return false;
+        var rect = new RECT { Left = pt.X, Top = pt.Y, Right = pt.X + 1, Bottom = pt.Y + 1 };
+        return ClipCursor(ref rect);
+    }
+
+    private static void UnlockCursor() => ClipCursor(IntPtr.Zero);
+
     public void Dispose()
     {
         _cursorMovement.Dispose();
+        if (_cursorLocked) UnlockCursor();
         StopInertia();
     }
 }
