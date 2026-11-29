@@ -8,17 +8,17 @@ RequestExecutionLevel user
   !define PAYLOAD "../publish"
 !endif
 !ifndef OUTPUT
-  !define OUTPUT "PadFlow-0.3.0-win-x64-Setup.exe"
+  !define OUTPUT "PadFlow-0.3.1-win-x64-Setup.exe"
 !endif
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\PadFlow.User"
-Name "PadFlow 0.3.0"
+Name "PadFlow 0.3.1"
 OutFile "${OUTPUT}"
 InstallDir "$LOCALAPPDATA\Programs\PadFlow"
 SetCompressor /SOLID lzma
-VIProductVersion "0.3.0.0"
+VIProductVersion "0.3.1.0"
 VIAddVersionKey "ProductName" "PadFlow"
-VIAddVersionKey "ProductVersion" "0.3.0"
-VIAddVersionKey "FileVersion" "0.3.0.0"
+VIAddVersionKey "ProductVersion" "0.3.1"
+VIAddVersionKey "FileVersion" "0.3.1.0"
 VIAddVersionKey "FileDescription" "PadFlow 安装程序"
 VIAddVersionKey "LegalCopyright" "PadFlow contributors"
 !define MUI_ICON "../Resources/tray.ico"
@@ -72,13 +72,11 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\PadFlow.lnk" "$INSTDIR\app\PadFlow.exe" "--settings"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "PadFlow"
-  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "0.3.0"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "0.3.1"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\app\PadFlow.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
-  IfSilent 0 +2
-    Exec '"$INSTDIR\app\PadFlow.exe"'
 SectionEnd
 
 Section "Uninstall"

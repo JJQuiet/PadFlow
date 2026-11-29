@@ -16,7 +16,6 @@ public sealed class EdgeScrollController : IDisposable
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
     private double _lastNormX;
-    private bool _nativeUntilLift;
     private double _glideRemainderX, _glideRemainderY;
 
     private double _accumulator;             // fractional scroll units carried between HID events
@@ -56,13 +55,6 @@ public sealed class EdgeScrollController : IDisposable
 
     public void OnContacts(List<TouchContact> contacts, int reportedCount, string device = "", bool supportsShape = false)
     {
-        if (_settings.EditingMap)
-        {
-            if (_state != State.Idle) ExitScroll();
-            StopInertia();
-            return;
-        }
-
         var activeContacts = contacts.Where(c => c.TipDown).ToList();
         int fingerCount = reportedCount > 0 ? reportedCount : activeContacts.Count;
 
@@ -70,7 +62,6 @@ public sealed class EdgeScrollController : IDisposable
 
         if (fingerCount > 1 || activeContacts.Count > 1)
         {
-            _nativeUntilLift = true;
             if (_state != State.Idle) ExitScroll();
             // Touchpads emit phantom multi-touch reports within ~20 ms of a finger lifting.
             // Skip StopInertia for 50 ms so these artifacts don't cancel freshly-started inertia.
@@ -80,12 +71,10 @@ public sealed class EdgeScrollController : IDisposable
 
         if (activeContacts.Count == 0)
         {
-            if (reportedCount <= 0) _nativeUntilLift = false;
             if (_state != State.Idle) ExitScroll();
             return;
         }
 
-        if (_nativeUntilLift) return;
         var contact = activeContacts.FirstOrDefault();
         if (contact == default) { if (_state != State.Idle) ExitScroll(); return; }
 
@@ -126,7 +115,7 @@ public sealed class EdgeScrollController : IDisposable
     {
         double dx = (contact.NormX - _lastNormX) * contact.WidthToHeight;
         double dy = contact.NormY - _lastNormY;
-        if (dx * dx + dy * dy < 0.012 * 0.012) return;
+        if (dx * dx + dy * dy < 0.004 * 0.004) return;
 
         _lastNormX = contact.NormX;
         _lastNormY = contact.NormY;

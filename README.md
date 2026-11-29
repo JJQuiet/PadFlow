@@ -22,7 +22,7 @@ Windows 11 精确式触摸板的单指滚动与光标延长移动工具。基于
 
 ```powershell
 dotnet publish PadFlow.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=true -o publish
-makensis /DPAYLOAD="$((Resolve-Path publish).Path)" /DOUTPUT="installer\PadFlow-0.3.0-win-x64-Setup.exe" installer\PadFlow.nsi
+makensis /DPAYLOAD="$((Resolve-Path publish).Path)" /DOUTPUT="installer\PadFlow-0.3.1-win-x64-Setup.exe" installer\PadFlow.nsi
 ```
 
 安装包为 framework-dependent，运行机需要 .NET 10 Windows Desktop Runtime。GitHub Actions 工作流也能生成安装包作为 artifact。

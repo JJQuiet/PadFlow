@@ -16,10 +16,6 @@ public partial class SettingsWindow : Window
             if (args.PropertyName is nameof(AppSettings.AngleDegrees) or nameof(AppSettings.GlideAngleDegrees))
                 Diagram.InvalidateVisual();
         };
-        MouseEnter += (_, _) => settings.EditingMap = true;
-        MouseLeave += (_, _) => settings.EditingMap = IsMouseCaptureWithin;
-        LostMouseCapture += (_, _) => settings.EditingMap = IsMouseOver;
-        IsVisibleChanged += (_, _) => settings.EditingMap = IsVisible && IsMouseOver;
     }
 
     private void SelectPaint(object sender, RoutedEventArgs e)
