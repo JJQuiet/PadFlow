@@ -11,6 +11,7 @@ public sealed class EdgeScrollController : IDisposable
     private readonly AppSettings _settings;
     private State _state = State.Idle;
     private int _trackedContactId = -1;
+    private bool _directionConfirmed;
     private bool _cursorLocked;
     private ScrollTarget? _target;
     private ScrollTarget? _inertiaTarget;
@@ -61,9 +62,9 @@ public sealed class EdgeScrollController : IDisposable
 
 
 
-        // Some pads briefly report a stale contact count while still providing
-        // only one real active contact. Keep that stroke continuous.
-        if (activeContacts.Count > 1 || (fingerCount > 1 && activeContacts.Count == 0))
+        if (_state == State.Pointer && activeContacts.Any(c => c.ContactId == _trackedContactId)) return;
+
+        if (fingerCount > 1 || activeContacts.Count > 1)
         {
             if (_state != State.Idle) ExitScroll();
             // Touchpads emit phantom multi-touch reports within ~20 ms of a finger lifting.
@@ -98,7 +99,7 @@ public sealed class EdgeScrollController : IDisposable
                     BeginStroke(contact);
                     return;
                 }
-                if (_state == State.Pending) ChooseGesture(contact);
+                if (_state == State.Pending) ContinueScroll(contact);
                 else if (_state == State.Gliding) { } // Native mouse hook handles accelerated movement.
                 else if (_state != State.Pointer) ContinueScroll(contact);
                 break;
@@ -111,41 +112,38 @@ public sealed class EdgeScrollController : IDisposable
         _trackedContactId = contact.ContactId;
         _lastNormX = contact.NormX;
         _lastNormY = contact.NormY;
+        _target = ScrollTarget.AtCursor(_settings.PointerTopHeight, _settings.PointerBottomHeight);
+        _accumulator = 0;
+        _velocityBuffer.Clear();
+        _directionConfirmed = false;
         _state = State.Pending;
-    }
-
-    private void ChooseGesture(TouchContact contact)
-    {
-        double dx = (contact.NormX - _lastNormX) * contact.WidthToHeight;
-        double dy = contact.NormY - _lastNormY;
-        if (dx * dx + dy * dy < 0.004 * 0.004) return;
-
-        _lastNormX = contact.NormX;
-        _lastNormY = contact.NormY;
-        var action = GestureAngles.Classify(dx, dy, _settings.DirectionMap, _settings.AngleDegrees, _settings.GlideAngleDegrees);
-        if (action == GestureAction.Scroll)
-        {
-            _target = ScrollTarget.AtCursor(_settings.PointerTopHeight, _settings.PointerBottomHeight);
-            if (_target != null)
-            {
-                _accumulator = 0;
-                _velocityBuffer.Clear();
-                _state = State.EdgeContact;
-                if (_settings.LockCursorDuringScroll) _cursorLocked = LockCursor();
-                return;
-            }
-        }
-        if (action == GestureAction.Glide)
-        {
-            _state = State.Gliding;
-            _cursorMovement.SetActive(true);
-            return;
-        }
-        _state = State.Pointer;
     }
 
     private void ContinueScroll(TouchContact contact)
     {
+        // Keep the touch-down position until direction is confirmed, as ScrollStrip did.
+        if (!_directionConfirmed)
+        {
+            double dx = (contact.NormX - _lastNormX) * contact.WidthToHeight;
+            double dy = contact.NormY - _lastNormY;
+            double distance = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            if (distance < 0.01) return;
+            var action = GestureAngles.Classify(dx, dy, _settings.DirectionMap, _settings.AngleDegrees, _settings.GlideAngleDegrees);
+            if (action != GestureAction.Scroll)
+            {
+                if (distance < 0.04) return;
+                if (action == GestureAction.Glide)
+                {
+                    _state = State.Gliding;
+                    _cursorMovement.SetActive(true);
+                }
+                else _state = State.Pointer;
+                return;
+            }
+            _directionConfirmed = true;
+            _state = State.EdgeContact;
+        }
+
         double delta = _lastNormY - contact.NormY;
 
         _lastNormY = contact.NormY;
@@ -171,6 +169,8 @@ public sealed class EdgeScrollController : IDisposable
             return;
         }
 
+        if (_state == State.EdgeContact && _settings.LockCursorDuringScroll)
+            _cursorLocked = LockCursor();
         _state = State.Scrolling;
 
         double speed = _settings.VerticalScrollSpeedMultiplier;
