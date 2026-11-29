@@ -12,9 +12,6 @@ public sealed class EdgeScrollController : IDisposable
     private State _state = State.Idle;
     private int _trackedContactId = -1;
     private bool _directionConfirmed;
-    private volatile bool _cursorLocked;
-    private readonly System.Timers.Timer _cursorSafetyTimer;
-    private long _lastContactAt;
     private ScrollTarget? _target;
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
@@ -55,22 +52,11 @@ public sealed class EdgeScrollController : IDisposable
         settings.EnsureZoneMap();
         _settings = settings;
         _cursorMovement = new CursorMovement(() => _settings.GlideGain);
-        _cursorSafetyTimer = new System.Timers.Timer(80) { AutoReset = true };
-        _cursorSafetyTimer.Elapsed += (_, _) =>
-        {
-            // Some precision pads omit the final zero-contact report. Never leave ClipCursor active.
-            if (_cursorLocked && Stopwatch.GetElapsedTime(Interlocked.Read(ref _lastContactAt)).TotalMilliseconds > 180)
-            {
-                UnlockCursor();
-                _cursorLocked = false;
-            }
-        };
-        _cursorSafetyTimer.Start();
+        ClipCursor(IntPtr.Zero); // Clear a stale clip from a previous PadFlow process.
     }
 
     public void OnContacts(List<TouchContact> contacts, int reportedCount, string device = "", bool supportsShape = false)
     {
-        Interlocked.Exchange(ref _lastContactAt, Stopwatch.GetTimestamp());
         var activeContacts = contacts.Where(c => c.TipDown).ToList();
         int fingerCount = reportedCount > 0 ? reportedCount : activeContacts.Count;
 
@@ -165,8 +151,6 @@ public sealed class EdgeScrollController : IDisposable
 
         if (_target == null || !_target.ContainsCursor())
         {
-            if (_cursorLocked) UnlockCursor();
-            _cursorLocked = false;
             _state = State.Pointer;
             return;
         }
@@ -183,8 +167,6 @@ public sealed class EdgeScrollController : IDisposable
             return;
         }
 
-        if (_state == State.EdgeContact && _settings.LockCursorDuringScroll)
-            _cursorLocked = LockCursor();
         _state = State.Scrolling;
 
         double speed = _settings.VerticalScrollSpeedMultiplier;
@@ -226,8 +208,6 @@ public sealed class EdgeScrollController : IDisposable
         _state            = State.Idle;
         _trackedContactId = -1;
         _accumulator      = 0;
-        if (_cursorLocked) UnlockCursor();
-        _cursorLocked = false;
 
         double launchVelocity = CalculateLaunchVelocity(Stopwatch.GetTimestamp());
 
@@ -306,21 +286,11 @@ public sealed class EdgeScrollController : IDisposable
         SendInput(1, [input], Marshal.SizeOf<INPUT>());
     }
 
-    private static bool LockCursor()
-    {
-        if (!GetCursorPos(out var pt)) return false;
-        var rect = new RECT { Left = pt.X, Top = pt.Y, Right = pt.X + 1, Bottom = pt.Y + 1 };
-        return ClipCursor(ref rect);
-    }
-
-    private static void UnlockCursor() => ClipCursor(IntPtr.Zero);
-
     public void Dispose()
     {
-        _cursorSafetyTimer.Stop();
-        _cursorSafetyTimer.Dispose();
         _cursorMovement.Dispose();
-        if (_cursorLocked) UnlockCursor();
+        // Release any clipping left by versions that used ClipCursor.
+        ClipCursor(IntPtr.Zero);
         StopInertia();
     }
 }
