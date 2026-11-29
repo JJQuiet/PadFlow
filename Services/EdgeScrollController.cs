@@ -13,6 +13,10 @@ public sealed class EdgeScrollController : IDisposable
     private int _trackedContactId = -1;
     private bool _directionConfirmed;
     private bool _cursorLocked;
+    // Raw input and this watchdog both run on the window dispatcher.
+    private readonly System.Windows.Threading.DispatcherTimer _strokeWatchdog = new();
+    private long _lastReport;
+    private const int StrokeSilenceMs = 180;
     private ScrollTarget? _target;
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
@@ -50,13 +54,26 @@ public sealed class EdgeScrollController : IDisposable
 
     public EdgeScrollController(AppSettings settings)
     {
+        _strokeWatchdog.Interval = TimeSpan.FromMilliseconds(50);
+        _strokeWatchdog.Tick += OnWatchdogTick;
         settings.EnsureZoneMap();
         _settings = settings;
         _cursorMovement = new CursorMovement(() => _settings.GlideGain);
     }
 
+    private void OnWatchdogTick(object? sender, EventArgs e) => EndSilentStroke();
+
+    private void EndSilentStroke()
+    {
+        if (_strokeWatchdog.IsEnabled && Stopwatch.GetElapsedTime(_lastReport).TotalMilliseconds >= StrokeSilenceMs)
+            ExitScroll();
+    }
+
     public void OnContacts(List<TouchContact> contacts, int reportedCount, string device = "", bool supportsShape = false)
     {
+        // Check before updating the timestamp: a reused ID after a gap is a new stroke.
+        EndSilentStroke();
+        _lastReport = Stopwatch.GetTimestamp();
         var activeContacts = contacts.Where(c => c.TipDown).ToList();
         int fingerCount = reportedCount > 0 ? reportedCount : activeContacts.Count;
 
@@ -135,6 +152,7 @@ public sealed class EdgeScrollController : IDisposable
                 if (action == GestureAction.Glide)
                 {
                     _state = State.Gliding;
+                    _strokeWatchdog.Start();
                     _cursorMovement.SetActive(true);
                 }
                 else _state = State.Pointer;
@@ -172,6 +190,7 @@ public sealed class EdgeScrollController : IDisposable
         if (_state == State.EdgeContact)
         {
 
+            _strokeWatchdog.Start();
             if (_settings.LockCursorDuringScroll) _cursorLocked = LockCursor();
         }
         _state = State.Scrolling;
@@ -210,6 +229,7 @@ public sealed class EdgeScrollController : IDisposable
 
     private void ExitScroll()
     {
+        _strokeWatchdog.Stop();
         _cursorMovement.SetActive(false);
         bool wasScrolling = _state == State.Scrolling;
         _state            = State.Idle;
@@ -306,6 +326,8 @@ public sealed class EdgeScrollController : IDisposable
 
     public void Dispose()
     {
+        _strokeWatchdog.Stop();
+        _strokeWatchdog.Tick -= OnWatchdogTick;
         _cursorMovement.Dispose();
         if (_cursorLocked) UnlockCursor();
         StopInertia();

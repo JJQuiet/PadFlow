@@ -30,24 +30,24 @@ jobs:
           $compiler = "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
           if (!(Test-Path $compiler)) { choco install nsis -y --no-progress }
           $payload = (Resolve-Path publish).Path
-          $output = Join-Path $PWD 'installer\PadFlow-0.4.7-win-x64-Setup.exe'
+          $output = Join-Path $PWD 'installer\PadFlow-0.4.8-win-x64-Setup.exe'
           Get-ChildItem $payload
           & $compiler /V2 "/DPAYLOAD=$payload" "/DOUTPUT=$output" (Resolve-Path installer/PadFlow.nsi).Path
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: PadFlow-0.4.7-win-x64
-          path: installer/PadFlow-0.4.7-win-x64-Setup.exe
+          name: PadFlow-0.4.8-win-x64
+          path: installer/PadFlow-0.4.8-win-x64-Setup.exe
           if-no-files-found: error
       - name: Package portable app
         shell: pwsh
-        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.4.7-win-x64-Portable.zip
+        run: Compress-Archive -Path publish/* -DestinationPath PadFlow-0.4.8-win-x64-Portable.zip
       - name: Publish preview release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.4.7 --repo "${{ github.repository }}" 2>$null
+          gh release view v0.4.8 --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -eq 0) { exit 0 }
-          gh release create v0.4.7 installer/PadFlow-0.4.7-win-x64-Setup.exe PadFlow-0.4.7-win-x64-Portable.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.4.7 Preview" --prerelease --notes "恢复 scrollable-targets-win11 的滚动期间光标固定、抬指释放、滚轮累计和惯性处理。需要 .NET 10 Windows Desktop Runtime x64。"
+          gh release create v0.4.8 installer/PadFlow-0.4.8-win-x64-Setup.exe PadFlow-0.4.8-win-x64-Portable.zip --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "PadFlow 0.4.8 Preview" --prerelease --notes "滚动或延长移动期间若触点报告中断 180 毫秒，释放光标并结束旧手势。需要 .NET 10 Windows Desktop Runtime x64。"
           exit $LASTEXITCODE
