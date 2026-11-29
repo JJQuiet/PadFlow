@@ -12,7 +12,7 @@ Windows 11 精确式触摸板的单指滚动与光标延长移动工具。基于
 
 在圆盘中选择滚动、延长或普通移动，按住拖动直接绘制任意角度区间。0° 指向右方，顺时针增加到 359°。拖动时显示起点、终点和覆盖度数，每一度都独立保存。上下与左右偏角提供快捷预设，应用预设会覆盖手动画的范围。旧版里保存的滚动速度、惯性、移动距离等设置会继续使用。安装包会自动关闭安装目录中正在运行的 PadFlow，再覆盖升级。
 
-延长移动读取 Windows 实际产生的光标位移，并按倍率补偿，因此系统触摸板速度和加速度也会作用于补偿距离。识别前保持原生移动；识别后按连续位移累积整数像素，跳过突变报告，并把光标限制在当前显示器。实际倍率仍会受到 Windows 原生指针加速度影响，建议从默认倍率试起并按设备调节。程序没有拦截或替代系统原生单指移动。
+延长移动在 Windows 计算好原生光标落点后，按倍率生成替代移动事件，因此系统触摸板速度和加速度也会作用于移动距离。识别前保持原生移动；识别后按连续位移累积整数像素，跳过突变报告，并把光标限制在当前显示器。实际倍率仍会受到 Windows 原生指针加速度影响，建议从默认倍率试起并按设备调节。程序没有拦截或替代系统原生单指移动。
 
 请退出原有 ScrollStrip 和 PadGlide 后再试，避免多个程序同时处理同一触摸板。首次启动会读取旧 ScrollStrip 设置作为初始布局，后续独立保存在 `%APPDATA%\PadFlow\settings.json`。原软件和设置不被修改。
 
@@ -22,7 +22,7 @@ Windows 11 精确式触摸板的单指滚动与光标延长移动工具。基于
 
 ```powershell
 dotnet publish PadFlow.csproj -c Release -r win-x64 --self-contained false -p:UseAppHost=true -o publish
-makensis /DPAYLOAD="$((Resolve-Path publish).Path)" /DOUTPUT="installer\PadFlow-0.4.0-win-x64-Setup.exe" installer\PadFlow.nsi
+makensis /DPAYLOAD="$((Resolve-Path publish).Path)" /DOUTPUT="installer\PadFlow-0.4.1-win-x64-Setup.exe" installer\PadFlow.nsi
 ```
 
 安装包为 framework-dependent，运行机需要 .NET 10 Windows Desktop Runtime。GitHub Actions 工作流也能生成安装包作为 artifact。

@@ -3,13 +3,18 @@ using static PadFlow.NativeMethods;
 
 namespace PadFlow;
 
-/// <summary>Observes Windows' final cursor coordinates after touchpad pointer processing.</summary>
+/// <summary>
+/// Uses the cursor destination computed by Windows, then replaces that move
+/// with an amplified move before Windows applies the original one.
+/// </summary>
 internal sealed class CursorMovement : IDisposable
 {
     private const int WhMouseLl = 14, WmMouseMove = 0x0200;
+    private const uint MoveAbsoluteVirtual = 0x0001 | 0x8000 | 0x4000;
+    private static readonly IntPtr Marker = new(0x5041464C);
     private delegate IntPtr HookCallback(int code, IntPtr message, IntPtr data);
     [StructLayout(LayoutKind.Sequential)]
-    private struct MouseEvent { public POINT Point; public uint MouseData, Flags, Time; public UIntPtr ExtraInfo; }
+    private struct MouseEvent { public POINT Point; public uint MouseData, Flags, Time; public IntPtr ExtraInfo; }
     [DllImport("user32.dll", SetLastError = true)]
     private static extern IntPtr SetWindowsHookEx(int id, HookCallback callback, IntPtr module, uint thread);
     [DllImport("user32.dll")]
@@ -20,9 +25,6 @@ internal sealed class CursorMovement : IDisposable
     private readonly HookCallback _callback;
     private readonly Func<double> _gain;
     private IntPtr _hook;
-    private POINT _previous;
-    private POINT? _ownMove;
-    private double _fractionX, _fractionY;
     private bool _active;
 
     internal CursorMovement(Func<double> gain)
@@ -34,48 +36,41 @@ internal sealed class CursorMovement : IDisposable
             throw new InvalidOperationException($"Mouse hook failed: {Marshal.GetLastWin32Error()}");
     }
 
-    internal void SetActive(bool active)
-    {
-        if (_active == active) return;
-        _active = active;
-        _ownMove = null;
-        _fractionX = _fractionY = 0;
-        if (active) GetCursorPos(out _previous);
-    }
+    internal void SetActive(bool active) => _active = active;
 
     private IntPtr OnMouse(int code, IntPtr message, IntPtr data)
     {
-        if (code >= 0 && message == new IntPtr(WmMouseMove) && _active)
+        if (code < 0 || message != new IntPtr(WmMouseMove) || !_active)
+            return CallNextHookEx(_hook, code, message, data);
+
+        var movement = Marshal.PtrToStructure<MouseEvent>(data);
+        if (movement.ExtraInfo == Marker || !GetCursorPos(out var current))
+            return CallNextHookEx(_hook, code, message, data);
+
+        int dx = movement.Point.X - current.X, dy = movement.Point.Y - current.Y;
+        double gain = Math.Clamp(_gain(), 1, 5);
+        if ((dx == 0 && dy == 0) || (Math.Abs(dx) > 180 || Math.Abs(dy) > 180) || gain <= 1)
+            return CallNextHookEx(_hook, code, message, data);
+
+        var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(current.X, current.Y)).Bounds;
+        int targetX = Math.Clamp(current.X + (int)Math.Round(dx * gain), screen.Left, screen.Right - 1);
+        int targetY = Math.Clamp(current.Y + (int)Math.Round(dy * gain), screen.Top, screen.Bottom - 1);
+        var virtualScreen = System.Windows.Forms.SystemInformation.VirtualScreen;
+        var replacement = new INPUT
         {
-            var point = Marshal.PtrToStructure<MouseEvent>(data).Point;
-            if (_ownMove is POINT own && own.X == point.X && own.Y == point.Y)
+            type = INPUT_MOUSE,
+            mi = new MOUSEINPUT
             {
-                _ownMove = null;
-                return CallNextHookEx(_hook, code, message, data);
+                dx = (int)Math.Round((targetX - virtualScreen.Left) * 65535.0 / Math.Max(1, virtualScreen.Width - 1)),
+                dy = (int)Math.Round((targetY - virtualScreen.Top) * 65535.0 / Math.Max(1, virtualScreen.Height - 1)),
+                dwFlags = MoveAbsoluteVirtual,
+                dwExtraInfo = Marker
             }
-            _ownMove = null;
-            int dx = point.X - _previous.X, dy = point.Y - _previous.Y;
-            _previous = point;
-            if (Math.Abs(dx) <= 180 && Math.Abs(dy) <= 180 && (dx != 0 || dy != 0))
-            {
-                double gain = Math.Clamp(_gain() - 1, 0, 4);
-                _fractionX += dx * gain;
-                _fractionY += dy * gain;
-                int extraX = (int)Math.Truncate(_fractionX), extraY = (int)Math.Truncate(_fractionY);
-                _fractionX -= extraX;
-                _fractionY -= extraY;
-                if (extraX != 0 || extraY != 0)
-                {
-                    var area = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(point.X, point.Y)).Bounds;
-                    int x = Math.Clamp(point.X + extraX, area.Left, area.Right - 1);
-                    int y = Math.Clamp(point.Y + extraY, area.Top, area.Bottom - 1);
-                    _ownMove = new POINT { X = x, Y = y };
-                    _previous = _ownMove.Value;
-                    if (!SetCursorPos(x, y)) _ownMove = null;
-                }
-            }
-        }
-        return CallNextHookEx(_hook, code, message, data);
+        };
+        // If injection fails, keep the original move so the pointer never freezes.
+        return SendInput(1, [replacement], Marshal.SizeOf<INPUT>()) == 1
+            ? new IntPtr(1)
+            : CallNextHookEx(_hook, code, message, data);
     }
 
     public void Dispose()
