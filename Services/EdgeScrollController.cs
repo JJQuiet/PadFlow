@@ -61,7 +61,9 @@ public sealed class EdgeScrollController : IDisposable
 
 
 
-        if (fingerCount > 1 || activeContacts.Count > 1)
+        // Some pads briefly report a stale contact count while still providing
+        // only one real active contact. Keep that stroke continuous.
+        if (activeContacts.Count > 1 || (fingerCount > 1 && activeContacts.Count == 0))
         {
             if (_state != State.Idle) ExitScroll();
             // Touchpads emit phantom multi-touch reports within ~20 ms of a finger lifting.
@@ -129,6 +131,7 @@ public sealed class EdgeScrollController : IDisposable
                 _accumulator = 0;
                 _velocityBuffer.Clear();
                 _state = State.EdgeContact;
+                if (_settings.LockCursorDuringScroll) _cursorLocked = LockCursor();
                 return;
             }
         }
@@ -168,11 +171,6 @@ public sealed class EdgeScrollController : IDisposable
             return;
         }
 
-        if (_state == State.EdgeContact)
-        {
-
-            if (_settings.LockCursorDuringScroll) _cursorLocked = LockCursor();
-        }
         _state = State.Scrolling;
 
         double speed = _settings.VerticalScrollSpeedMultiplier;
