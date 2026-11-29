@@ -12,7 +12,9 @@ public sealed class EdgeScrollController : IDisposable
     private State _state = State.Idle;
     private int _trackedContactId = -1;
     private bool _directionConfirmed;
-    private bool _cursorLocked;
+    private volatile bool _cursorLocked;
+    private readonly System.Timers.Timer _cursorSafetyTimer;
+    private long _lastContactAt;
     private ScrollTarget? _target;
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
@@ -53,10 +55,22 @@ public sealed class EdgeScrollController : IDisposable
         settings.EnsureZoneMap();
         _settings = settings;
         _cursorMovement = new CursorMovement(() => _settings.GlideGain);
+        _cursorSafetyTimer = new System.Timers.Timer(80) { AutoReset = true };
+        _cursorSafetyTimer.Elapsed += (_, _) =>
+        {
+            // Some precision pads omit the final zero-contact report. Never leave ClipCursor active.
+            if (_cursorLocked && Stopwatch.GetElapsedTime(Interlocked.Read(ref _lastContactAt)).TotalMilliseconds > 180)
+            {
+                UnlockCursor();
+                _cursorLocked = false;
+            }
+        };
+        _cursorSafetyTimer.Start();
     }
 
     public void OnContacts(List<TouchContact> contacts, int reportedCount, string device = "", bool supportsShape = false)
     {
+        Interlocked.Exchange(ref _lastContactAt, Stopwatch.GetTimestamp());
         var activeContacts = contacts.Where(c => c.TipDown).ToList();
         int fingerCount = reportedCount > 0 ? reportedCount : activeContacts.Count;
 
@@ -174,7 +188,7 @@ public sealed class EdgeScrollController : IDisposable
         _state = State.Scrolling;
 
         double speed = _settings.VerticalScrollSpeedMultiplier;
-        double scaled = delta * 2000.0 * speed;
+        double scaled = delta * 5000.0 * speed;
         _accumulator += scaled;
 
         _velocityBuffer.Enqueue((now, scaled));
@@ -303,6 +317,8 @@ public sealed class EdgeScrollController : IDisposable
 
     public void Dispose()
     {
+        _cursorSafetyTimer.Stop();
+        _cursorSafetyTimer.Dispose();
         _cursorMovement.Dispose();
         if (_cursorLocked) UnlockCursor();
         StopInertia();
