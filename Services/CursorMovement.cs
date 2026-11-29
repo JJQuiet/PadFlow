@@ -31,12 +31,17 @@ internal sealed class CursorMovement : IDisposable
     {
         _gain = gain;
         _callback = OnMouse;
-        _hook = SetWindowsHookEx(WhMouseLl, _callback, IntPtr.Zero, 0);
-        if (_hook == IntPtr.Zero)
-            throw new InvalidOperationException($"Mouse hook failed: {Marshal.GetLastWin32Error()}");
     }
 
-    internal void SetActive(bool active) => _active = active;
+    internal void SetActive(bool active)
+    {
+        if (active && _hook == IntPtr.Zero)
+            _hook = SetWindowsHookEx(WhMouseLl, _callback, IntPtr.Zero, 0);
+
+        _active = active && _hook != IntPtr.Zero;
+        if (!active && _hook != IntPtr.Zero && UnhookWindowsHookEx(_hook))
+            _hook = IntPtr.Zero;
+    }
 
     private IntPtr OnMouse(int code, IntPtr message, IntPtr data)
     {
@@ -76,8 +81,6 @@ internal sealed class CursorMovement : IDisposable
     public void Dispose()
     {
         SetActive(false);
-        if (_hook != IntPtr.Zero) UnhookWindowsHookEx(_hook);
-        _hook = IntPtr.Zero;
         GC.KeepAlive(_callback);
     }
 }

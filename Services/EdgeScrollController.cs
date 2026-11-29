@@ -74,6 +74,13 @@ public sealed class EdgeScrollController : IDisposable
         // Check before updating the timestamp: a reused ID after a gap is a new stroke.
         EndSilentStroke();
         _lastReport = Stopwatch.GetTimestamp();
+        if (_settings.EditingMap)
+        {
+            if (_state != State.Idle) ExitScroll();
+            StopInertia();
+            return;
+        }
+
         var activeContacts = contacts.Where(c => c.TipDown).ToList();
         int fingerCount = reportedCount > 0 ? reportedCount : activeContacts.Count;
 
