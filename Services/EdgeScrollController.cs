@@ -52,7 +52,6 @@ public sealed class EdgeScrollController : IDisposable
         settings.EnsureZoneMap();
         _settings = settings;
         _cursorMovement = new CursorMovement(() => _settings.GlideGain);
-        ClipCursor(IntPtr.Zero); // Clear a stale clip from a previous PadFlow process.
     }
 
     public void OnContacts(List<TouchContact> contacts, int reportedCount, string device = "", bool supportsShape = false)
@@ -170,7 +169,7 @@ public sealed class EdgeScrollController : IDisposable
         _state = State.Scrolling;
 
         double speed = _settings.VerticalScrollSpeedMultiplier;
-        double scaled = delta * 5000.0 * speed;
+        double scaled = delta * 2000.0 * speed;
         _accumulator += scaled;
 
         _velocityBuffer.Enqueue((now, scaled));
@@ -289,8 +288,6 @@ public sealed class EdgeScrollController : IDisposable
     public void Dispose()
     {
         _cursorMovement.Dispose();
-        // Release any clipping left by versions that used ClipCursor.
-        ClipCursor(IntPtr.Zero);
         StopInertia();
     }
 }
