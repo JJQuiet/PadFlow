@@ -16,7 +16,7 @@ public sealed class EdgeScrollController : IDisposable
     private ScrollTarget? _inertiaTarget;
     private double _lastNormY;
     private double _lastNormX;
-    private double _glideRemainderX, _glideRemainderY;
+    private readonly CursorMovement _cursorMovement;
 
     private double _accumulator;             // fractional scroll units carried between HID events
 
@@ -51,6 +51,7 @@ public sealed class EdgeScrollController : IDisposable
     {
         settings.EnsureZoneMap();
         _settings = settings;
+        _cursorMovement = new CursorMovement(() => _settings.GlideGain);
     }
 
     public void OnContacts(List<TouchContact> contacts, int reportedCount, string device = "", bool supportsShape = false)
@@ -96,7 +97,7 @@ public sealed class EdgeScrollController : IDisposable
                     return;
                 }
                 if (_state == State.Pending) ChooseGesture(contact);
-                else if (_state == State.Gliding) ContinueGlide(contact);
+                else if (_state == State.Gliding) { } // Native mouse hook handles accelerated movement.
                 else if (_state != State.Pointer) ContinueScroll(contact);
                 break;
         }
@@ -133,31 +134,11 @@ public sealed class EdgeScrollController : IDisposable
         }
         if (action == GestureAction.Glide)
         {
-            _glideRemainderX = _glideRemainderY = 0;
             _state = State.Gliding;
+            _cursorMovement.SetActive(true);
             return;
         }
         _state = State.Pointer;
-    }
-
-    private void ContinueGlide(TouchContact contact)
-    {
-        double dx = contact.NormX - _lastNormX, dy = contact.NormY - _lastNormY;
-        _lastNormX = contact.NormX;
-        _lastNormY = contact.NormY;
-        if (Math.Abs(dx) > 0.06 || Math.Abs(dy) > 0.06) return; // discontinuity
-        if (!GetCursorPos(out var point)) return;
-        var screen = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(point.X, point.Y)).Bounds;
-        // Scale both axes with screen width, as Windows touchpad coordinates use pad width.
-        double distance = Math.Clamp(_settings.GlideGain - 1, 0, 7);
-        _glideRemainderX += dx * screen.Width * distance;
-        _glideRemainderY += dy * screen.Width * distance;
-        int extraX = (int)Math.Truncate(_glideRemainderX), extraY = (int)Math.Truncate(_glideRemainderY);
-        _glideRemainderX -= extraX;
-        _glideRemainderY -= extraY;
-        int x = Math.Clamp(point.X + extraX, screen.Left, screen.Right - 1);
-        int y = Math.Clamp(point.Y + extraY, screen.Top, screen.Bottom - 1);
-        if (x != point.X || y != point.Y) SetCursorPos(x, y);
     }
 
     private void ContinueScroll(TouchContact contact)
@@ -228,6 +209,7 @@ public sealed class EdgeScrollController : IDisposable
 
     private void ExitScroll()
     {
+        _cursorMovement.SetActive(false);
         bool wasScrolling = _state == State.Scrolling;
         _state            = State.Idle;
         _trackedContactId = -1;
@@ -323,6 +305,7 @@ public sealed class EdgeScrollController : IDisposable
 
     public void Dispose()
     {
+        _cursorMovement.Dispose();
         if (_cursorLocked) UnlockCursor();
         StopInertia();
     }
