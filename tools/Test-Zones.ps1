@@ -3,7 +3,7 @@ $source = Split-Path $PSScriptRoot -Parent
 $temp = Join-Path ([IO.Path]::GetTempPath()) ("PadFlow-tests-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory $temp | Out-Null
 try {
-    Copy-Item "$source/Models/AppSettings.cs","$source/Models/PadZones.cs" $temp
+    Copy-Item "$source/Models/AppSettings.cs","$source/Models/PadZones.cs","$source/Models/GestureAngles.cs" $temp
     @'
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings></PropertyGroup></Project>
 '@ | Set-Content "$temp/Check.csproj"
