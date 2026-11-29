@@ -130,7 +130,7 @@ public sealed class EdgeScrollController : IDisposable
 
         _lastNormX = contact.NormX;
         _lastNormY = contact.NormY;
-        var action = GestureAngles.Classify(dx, dy, _settings.AngleDegrees, _settings.GlideAngleDegrees);
+        var action = GestureAngles.Classify(dx, dy, _settings.DirectionMap, _settings.AngleDegrees, _settings.GlideAngleDegrees);
         if (action == GestureAction.Scroll)
         {
             _target = ScrollTarget.AtCursor(_settings.PointerTopHeight, _settings.PointerBottomHeight);

@@ -24,6 +24,16 @@ public class AppSettings : INotifyPropertyChanged, System.Text.Json.Serializatio
     public double GlideGain { get => _glideGain; set => Set(ref _glideGain, Math.Clamp(value, 1.0, 5.0)); }
     private int _pointerTopHeight = 88;
     private int _pointerBottomHeight = 24;
+    private string? _directionMap;
+    public string? DirectionMap
+    {
+        get => _directionMap;
+        set
+        {
+            if (value != null && !GestureAngles.Valid(value)) return;
+            Set(ref _directionMap, value);
+        }
+    }
     public string? ZoneMap { get; set; }
     [System.Text.Json.Serialization.JsonIgnore]
     public bool EditingMap { get; set; }

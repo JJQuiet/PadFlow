@@ -4,6 +4,28 @@ internal enum GestureAction { Pointer, Scroll, Glide }
 
 internal static class GestureAngles
 {
+    internal const int Count = 360;
+    internal static bool Valid(string? map) => map is { Length: Count } && map.All(c => c is 'P' or 'S' or 'G');
+    internal static int Direction(double x, double y) => ((int)Math.Floor(Math.Atan2(y, x) * 180 / Math.PI + 0.5) + 360) % 360;
+    internal static GestureAction Classify(double x, double y, string? map, int scrollAngle, int glideAngle)
+    {
+        if (Valid(map)) return map![Direction(x, y)] switch
+        {
+            'S' => GestureAction.Scroll, 'G' => GestureAction.Glide, _ => GestureAction.Pointer
+        };
+        return Classify(x, y, scrollAngle, glideAngle);
+    }
+
+    internal static string DefaultMap(int scrollAngle, int glideAngle) =>
+        new string(Enumerable.Range(0, Count).Select(degrees =>
+        {
+            double radians = degrees * Math.PI / 180;
+            return Classify(Math.Cos(radians), Math.Sin(radians), scrollAngle, glideAngle) switch
+            {
+                GestureAction.Scroll => 'S', GestureAction.Glide => 'G', _ => 'P'
+            };
+        }).ToArray());
+
     internal static GestureAction Classify(double x, double y, int scrollAngle, int glideAngle)
     {
         double fromHorizontal = Math.Atan2(Math.Abs(y), Math.Abs(x)) * 180 / Math.PI;

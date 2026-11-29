@@ -40,18 +40,24 @@
                 <GroupBox Header="全触摸板 · 起手方向" Padding="10">
                     <StackPanel>
                         <TextBlock Text="任意位置单指起手。同一次滑动保持选中的功能，抬手后重新判断。" TextWrapping="Wrap"/>
-                        <local:GestureDiagram x:Name="Diagram" Height="190" Margin="0,6"
-                            AutomationProperties.Name="起手角度图：上下滚动，左右延长，斜向普通移动"/>
-                        <WrapPanel HorizontalAlignment="Center">
-                            <TextBlock Text="● 上下滚动" Foreground="#176B59" Margin="0,0,15,0"/>
-                            <TextBlock Text="● 左右延长" Foreground="#395AA4" Margin="0,0,15,0"/>
-                            <TextBlock Text="● 普通移动" Foreground="#555D69"/>
+                        <TextBlock Text="从右侧 0° 开始，顺时针到 359°。先选功能，再在圆盘上拖动角度范围。" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                        <WrapPanel HorizontalAlignment="Center" Margin="0,8,0,0">
+                            <RadioButton Tag="S" Checked="SelectPaint" IsChecked="True" Content="● 滚动" Foreground="#176B59"/>
+                            <RadioButton Tag="G" Checked="SelectPaint" Content="● 延长" Foreground="#395AA4"/>
+                            <RadioButton Tag="P" Checked="SelectPaint" Content="● 普通移动" Foreground="#555D69"/>
                         </WrapPanel>
-                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding AngleDegrees, StringFormat='滚动允许偏离竖直　±{0}°'}"/>
-                        <Slider Minimum="0" Maximum="60" TickFrequency="1" Value="{Binding AngleDegrees}" AutomationProperties.Name="滚动启动偏角"/>
-                        <TextBlock Style="{StaticResource ValueLabel}" Text="{Binding GlideAngleDegrees, StringFormat='延长允许偏离水平　±{0}°'}"/>
-                        <Slider Minimum="0" Maximum="25" TickFrequency="1" Value="{Binding GlideAngleDegrees}" AutomationProperties.Name="延长启动偏角"/>
-                        <TextBlock Text="设为 0° 可关闭对应手势。" Foreground="#555D69"/>
+                        <local:GestureDiagram x:Name="Diagram" Height="230" Margin="0,7" Cursor="Cross"
+                            AutomationProperties.Name="可拖动的 360 度方向圆盘"/>
+                        <TextBlock x:Name="SelectionLabel" HorizontalAlignment="Center" Text="拖动圆盘划定角度"/>
+                        <TextBlock Text="快捷预设" Margin="0,10,0,2"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="上下滚动 ±" VerticalAlignment="Center"/>
+                            <TextBox x:Name="ScrollAngle" Width="36" Text="35" Margin="4,0,0,0"/>
+                            <TextBlock Text="°    左右延长 ±" VerticalAlignment="Center"/>
+                            <TextBox x:Name="GlideAngle" Width="36" Text="18" Margin="4,0,0,0"/>
+                            <TextBlock Text="°" VerticalAlignment="Center"/>
+                            <Button Content="应用" Click="ApplyPreset" Margin="8,0,0,0" Padding="8,2"/>
+                        </StackPanel>
                     </StackPanel>
                 </GroupBox>
                 <Expander Header="窗口内只移动光标的区域" Margin="0,10,0,0">
